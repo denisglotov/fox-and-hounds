@@ -1,6 +1,7 @@
 use fox_and_hounds::game::level::{BoardVariant, CLASSIC_DIMENSIONS};
 use fox_and_hounds::ui::camera::{
-    horizontal_pan_bounds, vertical_pan_bounds, ViewportCamera, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM,
+    horizontal_pan_bounds, render_target_pixel_size, vertical_pan_bounds, ViewportCamera,
+    DEFAULT_ZOOM, MAX_RENDER_TARGET_DIM, MAX_ZOOM, MIN_ZOOM,
 };
 use macroquad::prelude::*;
 
@@ -89,4 +90,21 @@ fn test_pan_bounds_clamping_and_centering() {
     let (min_x, max_x) = horizontal_pan_bounds(vp.w, scale_2x, &CLASSIC_DIMENSIONS);
     assert_eq!(max_x, 0.0);
     assert!((min_x + CLASSIC_DIMENSIONS.total_width() * scale_2x - vp.w).abs() < 0.01);
+}
+
+#[test]
+fn test_render_target_pixel_size_respects_dpi_and_cap() {
+    assert_eq!(render_target_pixel_size(960.0, 1360.0, 1.0), (960, 1360));
+    assert_eq!(render_target_pixel_size(960.0, 1360.0, 2.0), (1920, 2720));
+    assert_eq!(render_target_pixel_size(411.4, 914.3, 2.625), (1080, 2400));
+
+    // Invalid or sub-1x DPI scales fall back to logical 1x resolution
+    assert_eq!(render_target_pixel_size(800.0, 600.0, 0.0), (800, 600));
+    assert_eq!(render_target_pixel_size(800.0, 600.0, f32::NAN), (800, 600));
+    assert_eq!(render_target_pixel_size(0.0, 0.0, 2.0), (1, 1));
+
+    // Oversized physical viewports scale down proportionally to MAX_RENDER_TARGET_DIM
+    let (capped_w, capped_h) = render_target_pixel_size(2560.0, 1440.0, 2.0);
+    assert_eq!(capped_w, MAX_RENDER_TARGET_DIM as u32);
+    assert_eq!(capped_h, 2304);
 }

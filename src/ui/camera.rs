@@ -9,6 +9,26 @@ pub const MAX_ZOOM: f32 = 3.0;
 pub const DOUBLE_TAP_ZOOM: f32 = 2.0;
 pub const DOUBLE_TAP_TIME_WINDOW: f64 = 0.30;
 pub const DOUBLE_TAP_MAX_DISTANCE: f32 = 24.0;
+pub const MAX_RENDER_TARGET_DIM: f32 = 4096.0;
+
+/// Computes the physical pixel dimensions for the board render target from the logical viewport
+/// size and display DPI scale, clamped proportionally to stay within GPU texture limits.
+pub fn render_target_pixel_size(viewport_w: f32, viewport_h: f32, dpi_scale: f32) -> (u32, u32) {
+    let dpi = if dpi_scale.is_finite() {
+        dpi_scale.max(1.0)
+    } else {
+        1.0
+    };
+    let mut w = viewport_w.max(0.0) * dpi;
+    let mut h = viewport_h.max(0.0) * dpi;
+    let max_dim = w.max(h);
+    if max_dim > MAX_RENDER_TARGET_DIM {
+        let shrink = MAX_RENDER_TARGET_DIM / max_dim;
+        w *= shrink;
+        h *= shrink;
+    }
+    ((w.round() as u32).max(1), (h.round() as u32).max(1))
+}
 
 /// Returns the (min_x, max_x) allowed pan_offset.x for the given viewport width, scale, and board dimensions.
 /// When the composite artwork (left extension + board + right extension) fits inside the viewport,
@@ -439,13 +459,15 @@ impl ViewportCamera {
         // Clamp vertically strictly across board with zero black margins
         self.pan_offset.y = self.pan_offset.y.clamp(min_y, max_y);
 
-        // 7. Render Target Setup for Crisp Smooth Subpixel Rendering
-        let rt_w = (viewport_rect.w as u32).max(1);
-        let rt_h = (viewport_rect.h as u32).max(1);
+        // 7. Render Target Setup at physical DPI resolution for sharp HiDPI / Retina rendering
+        let (rt_w, rt_h) =
+            render_target_pixel_size(viewport_rect.w, viewport_rect.h, screen_dpi_scale());
         if self.render_target.as_ref().is_none_or(|rt| {
             rt.texture.width() as u32 != rt_w || rt.texture.height() as u32 != rt_h
         }) {
-            self.render_target = Some(render_target(rt_w, rt_h));
+            let rt = render_target(rt_w, rt_h);
+            rt.texture.set_filter(FilterMode::Linear);
+            self.render_target = Some(rt);
         }
 
         let rt = self.render_target.as_ref().unwrap().clone();
