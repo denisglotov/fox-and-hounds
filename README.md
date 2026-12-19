@@ -23,7 +23,7 @@
 
 A turn-based asymmetric pursuit-evasion game played on arbitrary graph topologies, featuring both
 the traditional [Classic board](https://en.wikipedia.org/wiki/Hare_games) (*Hare and Hounds*) and
-custom campaign maps like *The River Crossing*.
+custom campaign maps like *The River Crossing* and others.
 
 One clever **Fox** ($\text{F}$) matches wits against a pack of **$N$ Hounds** ($\text{H}_1,
 \text{H}_2, \dots, \text{H}_N$). The Fox aims to slip past the pack and infiltrate the **Chicken
@@ -122,11 +122,10 @@ and the Chicken Coop behind the Hounds' defensive line.
 - [Graphviz DOT Specification](docs/the_river_crossing.dot) — The River Crossing topology
   definition.
 
-### 3. Future Variants
+### 3. And Others
 
-Additional historical board topologies and rule configurations are planned for future updates.
-For reference on more variants to come, see Mats Winther's research on
-[Hare Games](https://mats-winther.github.io/bg/haregames.htm).
+Additional board topologies and rule variants are included in-game, inspired by Mats Winther's
+research on [Hare Games](https://mats-winther.github.io/bg/haregames.htm).
 
 ## 🛠️ Build & Run Instructions
 
@@ -178,7 +177,7 @@ python3 -m http.server 8080 -d web
 ### 📱 3. Android (APK & App Bundle)
 
 #### Prerequisites
-- Android SDK (API 36, Build-Tools 36.0.0) & NDK (r26+)
+- Android SDK (API 36, Build-Tools 36.0.0) & NDK (r28+)
 - `cargo-quad-apk`:
   ```bash
   cargo install --git https://github.com/not-fl3/cargo-quad-apk --force

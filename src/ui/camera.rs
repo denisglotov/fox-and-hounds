@@ -209,47 +209,6 @@ impl ViewportCamera {
         }
     }
 
-    /// Starts a cinematic slow zooming animation into the Coop-to-Fox playing field at match start.
-    pub fn start_coop_fox_intro(
-        &mut self,
-        viewport_rect: Rect,
-        base_board_size: Vec2,
-        base_board_scale: f32,
-        _scale: f32,
-        duration: f32,
-    ) {
-        self.start_intro(
-            BoardVariant::RiverCrossing,
-            viewport_rect,
-            base_board_size,
-            base_board_scale,
-            duration,
-        );
-    }
-
-    /// Centers camera on player's pieces at match start (bottom for Fox, top for Hounds).
-    pub fn center_on_faction(
-        &mut self,
-        faction: crate::game::state::Faction,
-        viewport_rect: Rect,
-        base_board_size: Vec2,
-    ) {
-        self.pan_offset.x = (viewport_rect.w - base_board_size.x * self.zoom) / 2.0;
-        let cur_board_h = base_board_size.y * self.zoom;
-        let (min_y, max_y) = vertical_pan_bounds(viewport_rect.h, cur_board_h);
-        if cur_board_h <= viewport_rect.h {
-            self.pan_offset.y = (viewport_rect.h - cur_board_h) / 2.0;
-        } else {
-            self.pan_offset.y = match faction {
-                crate::game::state::Faction::Fox => min_y,
-                crate::game::state::Faction::Hounds => max_y,
-            };
-        }
-        self.drag_start = None;
-        self.is_dragging = false;
-        self.initialized = true;
-    }
-
     /// Handles pinch-to-zoom, double-tap zoom, mouse drag/pan, and wheel zoom/scroll.
     /// Returns CameraContext containing render target and camera properties.
     pub fn update_and_begin(&mut self, params: &CameraUpdateParams) -> CameraContext {

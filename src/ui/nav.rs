@@ -444,42 +444,55 @@ pub fn is_android_tv() -> bool {
         if env.is_null() || activity.is_null() {
             return None;
         }
+        let clear_if_exc = || {
+            if let (Some(check), Some(clear)) = ((**env).ExceptionCheck, (**env).ExceptionClear) {
+                if check(env) != 0 {
+                    clear(env);
+                    return true;
+                }
+            }
+            false
+        };
+
         let find_class = (**env).FindClass?;
         let get_method_id = (**env).GetMethodID?;
         let call_object_method = (**env).CallObjectMethod?;
         let get_field_id = (**env).GetFieldID?;
         let get_int_field = (**env).GetIntField?;
 
-        let non_null = |p: *mut std::ffi::c_void| (!p.is_null()).then_some(p);
+        let checked = |p: *mut std::ffi::c_void| (!clear_if_exc() && !p.is_null()).then_some(p);
 
-        let ctx_cls = non_null(find_class(env, b"android/content/Context\0".as_ptr() as _) as _)?;
-        let get_res_mid = non_null(get_method_id(
+        let ctx_cls = checked(find_class(env, b"android/content/Context\0".as_ptr() as _) as _)?;
+        let get_res_mid = checked(get_method_id(
             env,
             ctx_cls as _,
             b"getResources\0".as_ptr() as _,
             b"()Landroid/content/res/Resources;\0".as_ptr() as _,
         ) as _)?;
-        let res_obj = non_null(call_object_method(env, activity, get_res_mid as _) as _)?;
+        let res_obj = checked(call_object_method(env, activity, get_res_mid as _) as _)?;
 
         let res_cls =
-            non_null(find_class(env, b"android/content/res/Resources\0".as_ptr() as _) as _)?;
-        let get_cfg_mid = non_null(get_method_id(
+            checked(find_class(env, b"android/content/res/Resources\0".as_ptr() as _) as _)?;
+        let get_cfg_mid = checked(get_method_id(
             env,
             res_cls as _,
             b"getConfiguration\0".as_ptr() as _,
             b"()Landroid/content/res/Configuration;\0".as_ptr() as _,
         ) as _)?;
-        let cfg_obj = non_null(call_object_method(env, res_obj as _, get_cfg_mid as _) as _)?;
+        let cfg_obj = checked(call_object_method(env, res_obj as _, get_cfg_mid as _) as _)?;
 
         let cfg_cls =
-            non_null(find_class(env, b"android/content/res/Configuration\0".as_ptr() as _) as _)?;
-        let ui_mode_fid = non_null(get_field_id(
+            checked(find_class(env, b"android/content/res/Configuration\0".as_ptr() as _) as _)?;
+        let ui_mode_fid = checked(get_field_id(
             env,
             cfg_cls as _,
             b"uiMode\0".as_ptr() as _,
             b"I\0".as_ptr() as _,
         ) as _)?;
         let ui_mode = get_int_field(env, cfg_obj as _, ui_mode_fid as _);
+        if clear_if_exc() {
+            return None;
+        }
         Some((ui_mode & UI_MODE_TYPE_MASK) == UI_MODE_TYPE_TELEVISION)
     }
 
@@ -499,17 +512,28 @@ pub fn request_app_exit() {
         if env.is_null() || activity.is_null() {
             return None;
         }
+        let clear_if_exc = || {
+            if let (Some(check), Some(clear)) = ((**env).ExceptionCheck, (**env).ExceptionClear) {
+                if check(env) != 0 {
+                    clear(env);
+                    return true;
+                }
+            }
+            false
+        };
+
         let find_class = (**env).FindClass?;
         let get_method_id = (**env).GetMethodID?;
         let call_void_method = (**env).CallVoidMethod?;
 
         let cls = find_class(env, b"android/app/Activity\0".as_ptr() as _);
-        if cls.is_null() {
+        if clear_if_exc() || cls.is_null() {
             return None;
         }
         let mid = get_method_id(env, cls, b"finish\0".as_ptr() as _, b"()V\0".as_ptr() as _);
-        if !mid.is_null() {
+        if !clear_if_exc() && !mid.is_null() {
             call_void_method(env, activity, mid);
+            let _ = clear_if_exc();
         }
         Some(())
     }

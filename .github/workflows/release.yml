@@ -36,9 +36,11 @@ jobs:
       - name: Build WebAssembly
         run: |
           just install-wasm
-          # Replace symlink with real directory content for self-contained static hosting
+          # Replace symlinks with real files/directories for self-contained static hosting
           rm -rf web/assets
           cp -r assets web/assets
+          rm -f web/feature_banner.png
+          cp assets/fox_and_hounds.png web/feature_banner.png
           # Package the distributable web bundle (fox-and-hounds.zip).
           # The recipe's install-wasm dependency is a no-op here: the wasm binary is
           # already in web/ and web/assets is already a real directory.
@@ -108,7 +110,7 @@ jobs:
 
           # Accept licenses and ensure required platform and build-tools are installed
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
 
           # Resolve and export NDK_HOME for cargo-quad-apk
           NDK_PATH=$(ls -d "$ANDROID_HOME/ndk/"* 2>/dev/null | tail -n 1)
@@ -122,7 +124,7 @@ jobs:
 
       - name: Install bundletool
         run: |
-          sudo curl -fsSL -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          sudo curl -fsSL -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           sudo tee /usr/local/bin/bundletool > /dev/null << 'EOF'
           #!/bin/sh
           exec java -jar /usr/local/bin/bundletool.jar "$@"

@@ -206,6 +206,16 @@ fn query_android_jni_locale() -> Option<String> {
             return None;
         }
 
+        let clear_if_exc = || {
+            if let (Some(check), Some(clear)) = ((**env).ExceptionCheck, (**env).ExceptionClear) {
+                if check(env) != 0 {
+                    clear(env);
+                    return true;
+                }
+            }
+            false
+        };
+
         let find_class = (**env).FindClass?;
         let get_static_method_id = (**env).GetStaticMethodID?;
         let call_static_object_method = (**env).CallStaticObjectMethod?;
@@ -216,7 +226,7 @@ fn query_android_jni_locale() -> Option<String> {
 
         let locale_class_name = std::ffi::CString::new("java/util/Locale").ok()?;
         let locale_class = find_class(env, locale_class_name.as_ptr());
-        if locale_class.is_null() {
+        if clear_if_exc() || locale_class.is_null() {
             return None;
         }
 
@@ -228,12 +238,12 @@ fn query_android_jni_locale() -> Option<String> {
             get_default_name.as_ptr(),
             get_default_sig.as_ptr(),
         );
-        if get_default_mid.is_null() {
+        if clear_if_exc() || get_default_mid.is_null() {
             return None;
         }
 
         let default_locale = call_static_object_method(env, locale_class, get_default_mid);
-        if default_locale.is_null() {
+        if clear_if_exc() || default_locale.is_null() {
             return None;
         }
 
@@ -245,17 +255,17 @@ fn query_android_jni_locale() -> Option<String> {
             to_lang_tag_name.as_ptr(),
             to_lang_tag_sig.as_ptr(),
         );
-        if to_lang_tag_mid.is_null() {
+        if clear_if_exc() || to_lang_tag_mid.is_null() {
             return None;
         }
 
         let jstr = call_object_method(env, default_locale, to_lang_tag_mid);
-        if jstr.is_null() {
+        if clear_if_exc() || jstr.is_null() {
             return None;
         }
 
         let cstr_ptr = get_string_utf_chars(env, jstr as _, std::ptr::null_mut());
-        if cstr_ptr.is_null() {
+        if clear_if_exc() || cstr_ptr.is_null() {
             return None;
         }
 

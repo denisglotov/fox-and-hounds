@@ -11,29 +11,29 @@ pub mod story;
 pub mod train;
 
 use macroquad::prelude::*;
-use std::cell::Cell;
+use std::cell::RefCell;
 
 #[derive(Clone, Copy)]
 struct MeasureCacheEntry {
     ptr: usize,
     len: usize,
     font_size: u16,
+    has_font: bool,
     hash: u64,
     dims: TextDimensions,
 }
 
 thread_local! {
-    static MEASURE_CACHE: Cell<[Option<MeasureCacheEntry>; 128]> = const { Cell::new([None; 128]) };
+    static MEASURE_CACHE: RefCell<[Option<MeasureCacheEntry>; 128]> = const { RefCell::new([None; 128]) };
 }
 
 #[inline]
 fn quick_str_hash(text: &str) -> u64 {
-    let bytes = text.as_bytes();
-    let mut h = bytes.len() as u64;
-    for &b in bytes.iter().take(32) {
-        h = h.wrapping_mul(31).wrapping_add(b as u64);
-    }
-    h
+    const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
+    const FNV_PRIME: u64 = 0x100000001b3;
+    text.as_bytes().iter().fold(FNV_OFFSET_BASIS, |h, &b| {
+        (h ^ u64::from(b)).wrapping_mul(FNV_PRIME)
+    })
 }
 
 pub fn draw_text_styled(
@@ -66,31 +66,31 @@ pub fn draw_text_styled(
 pub fn measure_text_styled(text: &str, font_size: u16, font: Option<&Font>) -> TextDimensions {
     let ptr = text.as_ptr() as usize;
     let len = text.len();
+    let has_font = font.is_some();
     let hash = quick_str_hash(text);
-    let idx = (ptr ^ (font_size as usize) ^ (hash as usize)) & 127;
+    let idx = (ptr ^ (font_size as usize) ^ (usize::from(has_font) << 6) ^ (hash as usize)) & 127;
 
-    let cached = MEASURE_CACHE.with(|c| {
-        let entries = c.get();
-        entries[idx]
-    });
-
-    if let Some(e) = cached {
-        if e.ptr == ptr && e.len == len && e.font_size == font_size && e.hash == hash {
+    if let Some(e) = MEASURE_CACHE.with(|c| c.borrow()[idx]) {
+        if e.ptr == ptr
+            && e.len == len
+            && e.font_size == font_size
+            && e.has_font == has_font
+            && e.hash == hash
+        {
             return e.dims;
         }
     }
 
     let dims = measure_text(text, font, font_size, 1.0);
     MEASURE_CACHE.with(|c| {
-        let mut entries = c.get();
-        entries[idx] = Some(MeasureCacheEntry {
+        c.borrow_mut()[idx] = Some(MeasureCacheEntry {
             ptr,
             len,
             font_size,
+            has_font,
             hash,
             dims,
         });
-        c.set(entries);
     });
     dims
 }

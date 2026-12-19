@@ -1,5 +1,4 @@
 use fox_and_hounds::game::level::{BoardVariant, CLASSIC_DIMENSIONS};
-use fox_and_hounds::game::state::Faction;
 use fox_and_hounds::ui::camera::{
     horizontal_pan_bounds, vertical_pan_bounds, ViewportCamera, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM,
 };
@@ -52,7 +51,6 @@ fn test_intro_framing_and_zoom_across_resolutions_and_variants() {
     ];
     let river_dims = &BoardVariant::RiverCrossing.config().dimensions;
     for (w, h) in resolutions {
-        let base_scale = (w / 850.0).min(h / 520.0).clamp(0.65, 2.5);
         let vp = Rect::new(0.0, 0.0, w, h);
         let b_scale = (vp.h / river_dims.image_height).max(0.1);
         let b_size = Vec2::new(
@@ -61,7 +59,7 @@ fn test_intro_framing_and_zoom_across_resolutions_and_variants() {
         );
 
         let mut camera = ViewportCamera::new();
-        camera.start_coop_fox_intro(vp, b_size, b_scale, base_scale, 2.0);
+        camera.start_intro(BoardVariant::RiverCrossing, vp, b_size, b_scale, 2.0);
 
         let anim = camera.anim.expect("Intro anim must be active");
         let target_scale = b_scale * anim.target_zoom;
@@ -85,16 +83,7 @@ fn test_pan_bounds_clamping_and_centering() {
     assert_eq!(t_min_y, -400.0);
     assert_eq!(t_max_y, 0.0);
 
-    // 3. Faction centering
-    let mut camera = ViewportCamera::new();
-    let viewport = Rect::new(0.0, 50.0, 400.0, 600.0);
-    let large_board = Vec2::new(600.0, 1000.0);
-    camera.center_on_faction(Faction::Fox, viewport, large_board);
-    assert_eq!(camera.pan_offset.y, 600.0 - 1000.0); // Fox at bottom
-    camera.center_on_faction(Faction::Hounds, viewport, large_board);
-    assert_eq!(camera.pan_offset.y, 0.0); // Hounds at top
-
-    // 4. Classic zero-left-margin enforcement
+    // 3. Classic zero-left-margin enforcement
     let vp = Rect::new(0.0, 0.0, 1920.0, 1080.0);
     let scale_2x = (vp.h / CLASSIC_DIMENSIONS.image_height) * 2.0;
     let (min_x, max_x) = horizontal_pan_bounds(vp.w, scale_2x, &CLASSIC_DIMENSIONS);

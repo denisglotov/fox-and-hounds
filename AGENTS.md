@@ -1,14 +1,17 @@
-# Project Guidelines
+# Agent Guidelines
 
-## Code Style & Architecture
+## Core Principles
 
-- **Clean Code & Functional Style**:
-  - Prefer declarative and functional patterns (iterator pipelines, `map`, `filter_map`, `find_map`, `fold`, `collect`) over imperative loops where appropriate.
-  - Emphasize immutability, pure functions, and minimal mutable state.
-  - Adhere strictly to the DRY (Don't Repeat Yourself) principle and single-responsibility functions.
-  - Favor zero-allocation patterns (e.g. using `Cow`, borrowed slices, component push on `Multiaddr`, deferred allocations).
-
-- **Idiomatic Rust**:
-  - Encapsulate parameters in cohesive configuration structs rather than long argument lists.
-  - Ensure type safety with dedicated enums/structs instead of untyped JSON primitives.
-  - Handle errors cleanly using `Result` with contextual error messages; never ignore potential serialization or I/O failures.
+- **Clear Code**: Prioritize readability, clarity, and maintainability. Code should be intuitive,
+  self-documenting, and idiomatic. Favor explicit and meaningful names over cryptic brevity.
+- **DRY (Don't Repeat Yourself)**: Eliminate duplicate logic and structural redundancy. Consolidate
+  repeated logic without introducing premature or overly complex abstractions.
+- **Minimalism**: Strive for minimal, focused solutions. Avoid over-engineering, unnecessary
+  dependencies, and speculative features. Keep implementations lean and purposeful.
+- **Remove Legacies**: Actively eliminate dead code, deprecated patterns, obsolete workarounds,
+  and legacy baggage. Refactor out outdated constructs rather than building on top of them.
+- **Strict Scope (YAGNI)**: Never add new CLI flags, configuration fields, or public
+  API parameters unless explicitly instructed. Keep interfaces minimal and solve problems
+  within existing configuration schemas.
+- **Commit titles**: Use concise, imperative, sentence-case titles without conventional-commit
+  prefixes.

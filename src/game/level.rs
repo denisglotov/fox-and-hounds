@@ -41,7 +41,6 @@ pub const FOX_AND_DOGS_DIMENSIONS: BoardDimensions = BoardDimensions {
 };
 
 pub const FOX_AND_DOGS_MAZE_DIMENSIONS: BoardDimensions = FOX_AND_DOGS_DIMENSIONS;
-pub const ARTHUR_DIMENSIONS: BoardDimensions = FOX_AND_DOGS_DIMENSIONS;
 pub const RED_HUNT_DIMENSIONS: BoardDimensions = BoardDimensions {
     image_width: 1024.0,
     image_height: 1024.0,
@@ -795,9 +794,9 @@ pub fn build_the_red_hunt_graph() -> Graph {
         ("L2", 2, 0, NodeType::Standard, Vec2::new(380., 345.)),
         ("C2", 2, 1, NodeType::Standard, Vec2::new(512.0, 345.)),
         ("R2", 2, 2, NodeType::Standard, Vec2::new(645., 345.)),
-        // Row 3: Top star node (upper hound start)
+        // Row 3: Upper diamond center
         ("C3", 3, 1, NodeType::Standard, Vec2::new(512.0, 406.)),
-        // Row 4: Central line (stars at L4 & R4, Fox start at C4)
+        // Row 4: Central line (Fox start at C4)
         ("L4", 4, 0, NodeType::Standard, Vec2::new(380., 470.)),
         ("C4", 4, 1, NodeType::FoxStart, Vec2::new(512.0, 470.)),
         ("R4", 4, 2, NodeType::Standard, Vec2::new(645., 470.)),
