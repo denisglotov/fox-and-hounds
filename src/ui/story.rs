@@ -20,6 +20,31 @@ struct DecodedFrame {
     image: Image,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DecodedFrameAction {
+    Upload,
+    Prefetch,
+    Discard,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn classify_decoded_frame(decoded: usize, current: usize, target: usize) -> DecodedFrameAction {
+    if decoded == current || (decoded > current && decoded <= target) {
+        DecodedFrameAction::Upload
+    } else if decoded == current.saturating_add(1) {
+        DecodedFrameAction::Prefetch
+    } else {
+        DecodedFrameAction::Discard
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn next_frame_to_request(current_frame: usize, total_frames: usize) -> Option<usize> {
+    let next = current_frame.saturating_add(1);
+    (next < total_frames).then_some(next)
+}
+
 /// In-place animated hero banner player.
 pub struct LiveHeroBanner {
     #[cfg(target_arch = "wasm32")]
@@ -207,34 +232,59 @@ impl LiveHeroBanner {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn update_prefetched_frame(&mut self, target_frame: usize) {
+        let total_frames = self.offsets.len();
+        let mut uploaded = None;
         while let Ok(frame) = self.decoded_frames.try_recv() {
             self.requested_frame = None;
-            if frame.index == self.current_frame {
-                self.upload_frame(&frame.image);
-            } else if frame.index == self.current_frame.saturating_add(1) {
-                self.prefetched_frame = Some(frame);
+            match classify_decoded_frame(frame.index, self.current_frame, target_frame) {
+                DecodedFrameAction::Upload => {
+                    let idx = frame.index;
+                    self.current_frame = idx;
+                    if self
+                        .prefetched_frame
+                        .as_ref()
+                        .is_some_and(|pref| pref.index <= idx)
+                    {
+                        self.prefetched_frame = None;
+                    }
+                    uploaded = Some(frame);
+                }
+                DecodedFrameAction::Prefetch => {
+                    self.prefetched_frame = Some(frame);
+                }
+                DecodedFrameAction::Discard => {}
             }
+        }
+        if let Some(frame) = uploaded {
+            self.upload_frame(&frame.image);
         }
 
         if target_frame == self.current_frame {
-            self.request_frame(self.current_frame.saturating_add(1));
+            if let Some(next) = next_frame_to_request(self.current_frame, total_frames) {
+                self.request_frame(next);
+            }
             return;
         }
 
         if self
             .prefetched_frame
             .as_ref()
-            .is_some_and(|frame| frame.index == target_frame)
+            .is_some_and(|frame| frame.index > self.current_frame && frame.index <= target_frame)
         {
             let frame = self.prefetched_frame.take().expect("checked above");
             self.current_frame = frame.index;
             self.upload_frame(&frame.image);
-            self.request_frame(self.current_frame.saturating_add(1));
-        } else {
-            // If a frame was dropped (for example while the app was suspended), wait for the
-            // decoder rather than doing JPEG work on the render thread.
-            self.request_frame(target_frame);
+            if frame.index == target_frame {
+                if let Some(next) = next_frame_to_request(self.current_frame, total_frames) {
+                    self.request_frame(next);
+                }
+                return;
+            }
         }
+
+        // If a frame was dropped (for example while the app was suspended), wait for the
+        // decoder rather than doing JPEG work on the render thread.
+        self.request_frame(target_frame);
     }
 
     fn decode_frame(data: &[u8], offsets: &[(usize, usize)], index: usize) -> Option<DecodedFrame> {
@@ -290,5 +340,31 @@ mod tests {
         .expect("Frame 0 must decode");
         assert_eq!(img.width, 480);
         assert_eq!(img.height, 270);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn test_classify_decoded_frame_handles_skips_and_stale_frames() {
+        // Initial frame upload and normal single-step prefetch
+        assert_eq!(classify_decoded_frame(0, 0, 0), DecodedFrameAction::Upload);
+        assert_eq!(
+            classify_decoded_frame(1, 0, 0),
+            DecodedFrameAction::Prefetch
+        );
+
+        // Skipping ahead by multiple frames must upload instead of dropping and freezing
+        assert_eq!(classify_decoded_frame(5, 0, 5), DecodedFrameAction::Upload);
+        assert_eq!(classify_decoded_frame(3, 0, 5), DecodedFrameAction::Upload);
+
+        // Stale frames from an earlier playback or frames beyond target+1 are discarded
+        assert_eq!(classify_decoded_frame(2, 5, 5), DecodedFrameAction::Discard);
+        assert_eq!(
+            classify_decoded_frame(50, 0, 0),
+            DecodedFrameAction::Discard
+        );
+
+        // Next-frame prefetch stops at the end of the story
+        assert_eq!(next_frame_to_request(144, 146), Some(145));
+        assert_eq!(next_frame_to_request(145, 146), None);
     }
 }

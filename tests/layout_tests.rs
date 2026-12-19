@@ -1,8 +1,7 @@
 use fox_and_hounds::game::level::BoardVariant;
 use fox_and_hounds::ui::board_view::{
-    special_rule_notice_center, SPECIAL_RULE_NOTICE_BASE_FONT_SIZE,
+    special_rule_notice_center, special_rule_notice_plate_height,
     SPECIAL_RULE_NOTICE_MAX_WIDTH_RATIO, SPECIAL_RULE_NOTICE_PIECE_CLEARANCE,
-    SPECIAL_RULE_NOTICE_PLATE_PADDING,
 };
 use fox_and_hounds::ui::camera::ViewportCamera;
 use fox_and_hounds::ui::screens::{GameOverModalLayout, TitleScreenLayout};
@@ -189,9 +188,7 @@ fn test_no_retreat_special_rule_notice_stays_on_screen() {
             // allows - which is the framed field, or the visible width on boards wider than it
             let plate_w = (config.intro_framing.playable_size.x * scale).min(viewport.w)
                 * SPECIAL_RULE_NOTICE_MAX_WIDTH_RATIO;
-            let plate_h = (SPECIAL_RULE_NOTICE_BASE_FONT_SIZE * 1.3
-                + 2.0 * SPECIAL_RULE_NOTICE_PLATE_PADDING)
-                * scale;
+            let plate_h = special_rule_notice_plate_height(scale);
             let center = pan + notice * scale;
             let plate = Rect::new(
                 center.x - plate_w / 2.0,

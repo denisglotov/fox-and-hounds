@@ -351,6 +351,7 @@ const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 
 #[cfg(target_os = "macos")]
 fn detect_macos_locale() -> Option<String> {
+    #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
         fn CFLocaleCopyCurrent() -> *const std::ffi::c_void;
         fn CFLocaleGetIdentifier(loc: *const std::ffi::c_void) -> *const std::ffi::c_void;

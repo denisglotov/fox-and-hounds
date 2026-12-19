@@ -157,6 +157,18 @@ pub fn special_rule_notice_center(
     )
 }
 
+/// Pixel size of the special rule notice icon at `scale`.
+pub fn special_rule_notice_icon_size(scale: f32) -> f32 {
+    (SPECIAL_RULE_NOTICE_BASE_FONT_SIZE * 1.75 * scale).round()
+}
+
+/// Height of the special rule notice plate at `scale` (accounting for the icon and padding).
+pub fn special_rule_notice_plate_height(scale: f32) -> f32 {
+    let text_h = SPECIAL_RULE_NOTICE_BASE_FONT_SIZE * 1.3 * scale;
+    let icon_h = special_rule_notice_icon_size(scale);
+    text_h.max(icon_h) + 2.0 * SPECIAL_RULE_NOTICE_PLATE_PADDING * scale
+}
+
 /// Shrinks the special rule notice font from `base_font_size` until `text_width` fits `max_width`,
 /// so a long translation stays on the board instead of running off it. Never goes below
 /// `SPECIAL_RULE_NOTICE_MIN_FONT_SIZE`, which keeps the sentence legible.
@@ -1063,7 +1075,7 @@ impl BoardView {
         } else {
             self.no_reverse_dog_texture.as_ref()
         };
-        let icon_size = (SPECIAL_RULE_NOTICE_BASE_FONT_SIZE * 1.75 * scale).round();
+        let icon_size = special_rule_notice_icon_size(scale);
         let icon_gap = if icon_tex.is_some() { 8.0 * scale } else { 0.0 };
         let icon_extra_w = if icon_tex.is_some() {
             icon_size + icon_gap

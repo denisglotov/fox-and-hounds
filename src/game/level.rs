@@ -116,8 +116,8 @@ pub const CLASSIC_CONFIG: VariantConfig = VariantConfig {
     allow_hounds_in_coop: false,
     dimensions: CLASSIC_DIMENSIONS,
     intro_framing: BoardIntroFraming {
-        playable_center: Vec2::new(511.0, 510.0),
-        playable_size: Vec2::new(660.0, 520.0),
+        playable_center: Vec2::new(511.0, 516.0),
+        playable_size: Vec2::new(660.0, 532.0),
         max_target_zoom: 1.30,
     },
     board_image_filename: "classic_board_image.png",

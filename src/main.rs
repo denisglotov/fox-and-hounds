@@ -108,13 +108,12 @@ fn compute_board_layout(screen_w: f32, screen_h: f32, dims: &BoardDimensions) ->
     (viewport_rect, board_scale, board_size)
 }
 
-async fn restart_board_session(
+fn restart_board_session(
     board_view: &mut BoardView,
     camera: &mut ViewportCamera,
     variant: fox_and_hounds::game::level::BoardVariant,
     (viewport_rect, board_scale, board_size): (Rect, f32, Vec2),
 ) {
-    board_view.ensure_board_loaded(variant).await;
     board_view.reset_simulations();
     camera.start_intro(variant, viewport_rect, board_size, board_scale, 2.0);
 }
@@ -122,6 +121,7 @@ async fn restart_board_session(
 #[macroquad::main(window_conf)]
 async fn main() {
     macroquad::file::set_pc_assets_folder("assets");
+    macroquad::rand::srand(macroquad::miniquad::date::now().to_bits());
     let font = load_ttf_font_from_bytes(include_bytes!("../assets/NotoSansEmoji.ttf")).ok();
     let character_texture = {
         let tex = Texture2D::from_file_with_format(
@@ -242,8 +242,7 @@ async fn main() {
                         screen_h,
                         &state.variant.config().dimensions,
                     );
-                    restart_board_session(&mut board_view, &mut camera, state.variant, layout)
-                        .await;
+                    restart_board_session(&mut board_view, &mut camera, state.variant, layout);
                 }
             }
             GamePhase::Playing | GamePhase::GameOver => {
@@ -323,8 +322,7 @@ async fn main() {
                         &mut camera,
                         state.variant,
                         (viewport_rect, board_scale, board_size),
-                    )
-                    .await;
+                    );
                 }
 
                 // Update & Render Confetti Particles
@@ -353,8 +351,7 @@ async fn main() {
                                 &mut camera,
                                 state.variant,
                                 (viewport_rect, board_scale, board_size),
-                            )
-                            .await;
+                            );
                         }
                     }
                 }
