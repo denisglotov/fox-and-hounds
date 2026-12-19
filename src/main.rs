@@ -4,60 +4,58 @@ use fox_and_hounds::game::state::{Faction, GamePhase, GameResult, GameState};
 use fox_and_hounds::ui::board_view::{BoardView, BoardViewParams};
 use fox_and_hounds::ui::camera::{CameraUpdateParams, ViewportCamera};
 use fox_and_hounds::ui::carousel::BoardCarousel;
-use fox_and_hounds::ui::draw_loading_overlay;
 use fox_and_hounds::ui::fx::FxManager;
 use fox_and_hounds::ui::nav::{GameOverFocus, InGameFocus, NavInput, UiNavState};
 use fox_and_hounds::ui::screens::{
     GameOverParams, HudAction, HudParams, Screens, TitleScreenParams,
 };
 use fox_and_hounds::ui::story::LiveHeroBanner;
+use fox_and_hounds::ui::{draw_loading_overlay, load_asset_texture};
 use macroquad::experimental::coroutines::start_coroutine;
 use macroquad::prelude::*;
+
+const SPINNER_THRESHOLD_SECS: f32 = 0.3;
+const SPINNER_MIN_SHOW_SECS: f32 = 0.2;
+
+fn draw_spinner_if_slow(start_time: f64, spinner_shown: &mut bool, icon: Option<&Texture2D>) {
+    let elapsed = (get_time() - start_time) as f32;
+    if elapsed >= SPINNER_THRESHOLD_SECS {
+        *spinner_shown = true;
+        let sw = screen_width();
+        let sh = screen_height();
+        draw_loading_overlay(sw, sh, compute_ui_scale(sw, sh), icon, get_time() as f32);
+    }
+}
 
 async fn load_board_with_spinner(
     board_view: &mut BoardView,
     variant: BoardVariant,
     icon_texture: Option<&Texture2D>,
-    scale: f32,
 ) {
     if board_view.is_board_loaded(variant) {
         return;
     }
 
     let filename = variant.config().board_image_filename;
-    let coroutine =
-        start_coroutine(async move { macroquad::texture::load_texture(filename).await });
+    let coroutine = start_coroutine(load_asset_texture(filename));
 
     let start_time = get_time();
-    let spinner_threshold = 0.3;
     let mut spinner_shown = false;
-    let mut loaded_tex = None;
 
     loop {
         let elapsed = (get_time() - start_time) as f32;
 
-        if coroutine.is_done() && (!spinner_shown || elapsed >= spinner_threshold + 0.2) {
+        if coroutine.is_done()
+            && (!spinner_shown || elapsed >= SPINNER_THRESHOLD_SECS + SPINNER_MIN_SHOW_SECS)
+        {
             break;
         }
 
-        if elapsed >= spinner_threshold {
-            spinner_shown = true;
-            let sw = screen_width();
-            let sh = screen_height();
-            draw_loading_overlay(sw, sh, scale, icon_texture, get_time() as f32);
-        }
-
+        draw_spinner_if_slow(start_time, &mut spinner_shown, icon_texture);
         next_frame().await;
     }
 
-    if let Some(res) = coroutine.retrieve() {
-        match res {
-            Ok(tex) => loaded_tex = Some(tex),
-            Err(err) => eprintln!("Failed to load board texture '{filename}': {err:?}"),
-        }
-    }
-
-    if let Some(tex) = loaded_tex {
+    if let Some(tex) = coroutine.retrieve().flatten() {
         board_view.set_board_texture(variant, tex);
     }
 }
@@ -122,31 +120,67 @@ fn restart_board_session(
 async fn main() {
     macroquad::file::set_pc_assets_folder("assets");
     macroquad::rand::srand(macroquad::miniquad::date::now().to_bits());
-    let font = load_ttf_font_from_bytes(include_bytes!("../assets/NotoSansEmoji.ttf")).ok();
-    let character_texture = {
-        let tex = Texture2D::from_file_with_format(
-            include_bytes!("../assets/fox_and_hounds.png"),
-            Some(ImageFormat::Png),
-        );
-        tex.set_filter(FilterMode::Linear);
-        Some(tex)
+
+    // Load all runtime assets once from `assets/` concurrently instead of embedding duplicates.
+    let font_task = start_coroutine(async { load_ttf_font("NotoSansEmoji.ttf").await.ok() });
+    let hero_task = start_coroutine(load_asset_texture("fox_and_hounds.png"));
+    let icon_task = start_coroutine(load_asset_texture("icon.png"));
+    let story_task =
+        start_coroutine(async { macroquad::file::load_file("fox_and_hounds_story.bin").await });
+    let carousel_tasks: Vec<_> = BoardVariant::all()
+        .iter()
+        .map(|v| start_coroutine(load_asset_texture(v.config().carousel_button_filename)))
+        .collect();
+    let board_tasks: Vec<_> = BoardView::ASSET_FILENAMES
+        .iter()
+        .map(|&filename| start_coroutine(load_asset_texture(filename)))
+        .collect();
+
+    let load_start = get_time();
+    let mut spinner_shown = false;
+    let mut icon_texture: Option<Texture2D> = None;
+
+    while !(font_task.is_done()
+        && hero_task.is_done()
+        && story_task.is_done()
+        && (icon_texture.is_some() || icon_task.is_done())
+        && carousel_tasks.iter().all(|c| c.is_done())
+        && board_tasks.iter().all(|c| c.is_done()))
+    {
+        if icon_texture.is_none() && icon_task.is_done() {
+            icon_texture = icon_task.retrieve().flatten();
+        }
+        draw_spinner_if_slow(load_start, &mut spinner_shown, icon_texture.as_ref());
+        next_frame().await;
+    }
+
+    if icon_texture.is_none() {
+        icon_texture = icon_task.retrieve().flatten();
+    }
+    let font = font_task.retrieve().flatten();
+    let character_texture = hero_task.retrieve().flatten();
+    let mut live_hero = match story_task.retrieve() {
+        Some(Ok(bytes)) => LiveHeroBanner::new(bytes),
+        Some(Err(err)) => {
+            eprintln!("Failed to load story binary 'fox_and_hounds_story.bin': {err:?}");
+            None
+        }
+        None => None,
     };
-    let icon_texture = {
-        let tex = Texture2D::from_file_with_format(
-            include_bytes!("../assets/icon.png"),
-            Some(ImageFormat::Png),
-        );
-        tex.set_filter(FilterMode::Linear);
-        Some(tex)
-    };
+    let carousel_textures = carousel_tasks
+        .into_iter()
+        .map(|c| c.retrieve().flatten())
+        .collect();
+    let board_textures = board_tasks
+        .into_iter()
+        .map(|c| c.retrieve().flatten())
+        .collect();
+
     let mut sound_manager = SoundManager::new().await;
-    let mut live_hero = LiveHeroBanner::new(include_bytes!("../assets/fox_and_hounds_story.bin"))
-        .expect("Valid story frames binary");
     let mut state = GameState::new();
-    let mut board_view = BoardView::new(font.clone()).await;
+    let mut board_view = BoardView::from_textures(font.clone(), board_textures);
     let mut carousel = BoardCarousel::new();
-    // Decode carousel art during application setup, before the title screen's first frame.
-    carousel.load_textures();
+    carousel.set_textures(carousel_textures);
     let mut camera = ViewportCamera::new();
     let mut fx_manager = FxManager::new();
     let mut nav = UiNavState::new();
@@ -186,11 +220,13 @@ async fn main() {
         match state.phase {
             GamePhase::TitleScreen => {
                 camera.reset_pan();
-                if let Some(snd) = live_hero.update() {
-                    if snd == fox_and_hounds::audio::SoundTrigger::StopStory {
-                        sound_manager.stop_story();
-                    } else {
-                        sound_manager.play(snd);
+                if let Some(hero) = live_hero.as_mut() {
+                    if let Some(snd) = hero.update() {
+                        if snd == fox_and_hounds::audio::SoundTrigger::StopStory {
+                            sound_manager.stop_story();
+                        } else {
+                            sound_manager.play(snd);
+                        }
                     }
                 }
                 let title_res = Screens::draw_title_screen(
@@ -203,7 +239,7 @@ async fn main() {
                         scale,
                         font: font.as_ref(),
                         hero_texture: character_texture.as_ref(),
-                        live_hero_texture: live_hero.texture(),
+                        live_hero_texture: live_hero.as_ref().and_then(LiveHeroBanner::texture),
                         nav_input,
                         dt,
                     },
@@ -212,29 +248,28 @@ async fn main() {
                     sound_manager.play(snd);
                 }
                 if title_res.toggle_story {
-                    if let Some(snd) = live_hero.toggle() {
-                        if snd == fox_and_hounds::audio::SoundTrigger::StopStory {
-                            sound_manager.stop_story();
-                        } else {
-                            sound_manager.play(snd);
+                    if let Some(hero) = live_hero.as_mut() {
+                        if let Some(snd) = hero.toggle() {
+                            if snd == fox_and_hounds::audio::SoundTrigger::StopStory {
+                                sound_manager.stop_story();
+                            } else {
+                                sound_manager.play(snd);
+                            }
                         }
                     }
                 }
 
                 if state.phase == GamePhase::Playing {
                     carousel.reset_drag();
-                    if live_hero.is_playing() {
-                        live_hero.stop();
-                        sound_manager.stop_story();
+                    if let Some(hero) = live_hero.as_mut() {
+                        if hero.is_playing() {
+                            hero.stop();
+                            sound_manager.stop_story();
+                        }
                     }
 
-                    load_board_with_spinner(
-                        &mut board_view,
-                        state.variant,
-                        icon_texture.as_ref(),
-                        scale,
-                    )
-                    .await;
+                    load_board_with_spinner(&mut board_view, state.variant, icon_texture.as_ref())
+                        .await;
 
                     nav.ingame_focus = InGameFocus::Board;
                     let layout = compute_board_layout(

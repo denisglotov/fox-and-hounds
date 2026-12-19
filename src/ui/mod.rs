@@ -13,6 +13,20 @@ pub mod train;
 use macroquad::prelude::*;
 use std::cell::RefCell;
 
+/// Loads a texture from the `assets/` directory with linear filtering, logging any load error.
+pub async fn load_asset_texture(filename: &'static str) -> Option<Texture2D> {
+    match macroquad::texture::load_texture(filename).await {
+        Ok(tex) => {
+            tex.set_filter(FilterMode::Linear);
+            Some(tex)
+        }
+        Err(err) => {
+            eprintln!("Failed to load texture '{filename}': {err:?}");
+            None
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct MeasureCacheEntry {
     ptr: usize,

@@ -8,7 +8,10 @@ use crate::audio::SoundTrigger;
 use macroquad::prelude::*;
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::{
+    mpsc::{self, Receiver, SyncSender, TrySendError},
+    Arc,
+};
 
 const STORY_MAGIC: &[u8; 8] = b"FAHVID01";
 
@@ -48,7 +51,7 @@ fn next_frame_to_request(current_frame: usize, total_frames: usize) -> Option<us
 /// In-place animated hero banner player.
 pub struct LiveHeroBanner {
     #[cfg(target_arch = "wasm32")]
-    data: &'static [u8],
+    data: Vec<u8>,
     offsets: Vec<(usize, usize)>,
     fps: f32,
     duration: f32,
@@ -67,7 +70,7 @@ pub struct LiveHeroBanner {
 }
 
 impl LiveHeroBanner {
-    pub fn new(bytes: &'static [u8]) -> Option<Self> {
+    pub fn new(bytes: Vec<u8>) -> Option<Self> {
         if bytes.len() < 24 || &bytes[0..8] != STORY_MAGIC {
             return None;
         }
@@ -104,7 +107,9 @@ impl LiveHeroBanner {
         };
 
         #[cfg(not(target_arch = "wasm32"))]
-        let (frame_requests, decoded_frames) = Self::spawn_frame_decoder(bytes, offsets.clone());
+        let data: Arc<[u8]> = Arc::from(bytes);
+        #[cfg(not(target_arch = "wasm32"))]
+        let (frame_requests, decoded_frames) = Self::spawn_frame_decoder(data, offsets.clone());
         #[cfg(not(target_arch = "wasm32"))]
         let requested_frame = frame_requests.try_send(0).ok().map(|()| 0);
 
@@ -196,14 +201,14 @@ impl LiveHeroBanner {
 
     #[cfg(not(target_arch = "wasm32"))]
     fn spawn_frame_decoder(
-        data: &'static [u8],
+        data: Arc<[u8]>,
         offsets: Vec<(usize, usize)>,
     ) -> (SyncSender<usize>, Receiver<DecodedFrame>) {
         let (request_tx, request_rx) = mpsc::sync_channel(1);
         let (frame_tx, frame_rx) = mpsc::sync_channel(1);
         std::thread::spawn(move || {
             while let Ok(index) = request_rx.recv() {
-                let frame = Self::decode_frame(data, &offsets, index);
+                let frame = Self::decode_frame(&data, &offsets, index);
                 if frame.is_some_and(|frame| frame_tx.send(frame).is_err()) {
                     break;
                 }
@@ -310,7 +315,7 @@ impl LiveHeroBanner {
 
     #[cfg(target_arch = "wasm32")]
     fn update_frame(&mut self, idx: usize) {
-        if let Some(frame) = Self::decode_frame(self.data, &self.offsets, idx) {
+        if let Some(frame) = Self::decode_frame(&self.data, &self.offsets, idx) {
             self.upload_frame(&frame.image);
         }
     }
@@ -324,10 +329,10 @@ mod tests {
 
     #[test]
     fn test_live_hero_banner_parse_and_decode() {
-        assert!(LiveHeroBanner::new(&[]).is_none());
-        assert!(LiveHeroBanner::new(b"SHORT").is_none());
+        assert!(LiveHeroBanner::new(Vec::new()).is_none());
+        assert!(LiveHeroBanner::new(b"SHORT".to_vec()).is_none());
 
-        let banner = LiveHeroBanner::new(REAL_STORY_BYTES).expect("Must parse asset");
+        let banner = LiveHeroBanner::new(REAL_STORY_BYTES.to_vec()).expect("Must parse asset");
         assert_eq!(banner.fps, 18.0);
         assert!(banner.duration >= 7.5 && banner.duration <= 8.5);
         assert_eq!(banner.offsets.len(), 146);

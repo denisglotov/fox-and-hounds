@@ -236,10 +236,8 @@ fn with_alpha(color: Color, factor: f32) -> Color {
     )
 }
 
-fn load_texture(bytes: &[u8]) -> Option<Texture2D> {
-    let tex = Texture2D::from_file_with_format(bytes, Some(ImageFormat::Png));
-    tex.set_filter(FilterMode::Linear);
-    Some(tex)
+fn next_tex(iter: &mut impl Iterator<Item = Option<Texture2D>>) -> Option<Texture2D> {
+    iter.next().flatten()
 }
 
 pub struct BoardView {
@@ -311,46 +309,71 @@ pub struct BoardViewParams<'a> {
 }
 
 impl BoardView {
-    pub async fn new(font: Option<Font>) -> Self {
+    /// Asset filenames for all board piece, prop, and rule-icon sprites, loaded once from `assets/`.
+    pub const ASSET_FILENAMES: [&'static str; 20] = [
+        "fox_figure.png",
+        "hound1_figure.png",
+        "hound2_figure.png",
+        "hound3_figure.png",
+        "hound1_figure_sit.png",
+        "hound2_figure_sit.png",
+        "hound3_figure_sit.png",
+        "martian_fox_figure.png",
+        "martian_hound1_figure.png",
+        "martian_hound2_figure.png",
+        "martian_hound3_figure.png",
+        "martian_hound1_figure_sit.png",
+        "martian_hound2_figure_sit.png",
+        "martian_hound3_figure_sit.png",
+        "train_figure.png",
+        "rover_curiosity.png",
+        "paper_boat.png",
+        "fox_and_dogs_bridge.png",
+        "no_reverse_dog.png",
+        "fox_rotate.png",
+    ];
+
+    pub fn from_textures(font: Option<Font>, textures: Vec<Option<Texture2D>>) -> Self {
         const NO_TEX: Option<Texture2D> = None;
-        let board_textures = [NO_TEX; VARIANT_COUNT];
-        let current_variant = None;
-        let board_texture = None;
-        let fox_texture = load_texture(include_bytes!("../../assets/fox_figure.png"));
+        debug_assert_eq!(
+            textures.len(),
+            Self::ASSET_FILENAMES.len(),
+            "textures length must match ASSET_FILENAMES"
+        );
+        let mut iter = textures.into_iter();
+        let fox_texture = next_tex(&mut iter);
         let hound_textures = [
-            load_texture(include_bytes!("../../assets/hound1_figure.png")),
-            load_texture(include_bytes!("../../assets/hound2_figure.png")),
-            load_texture(include_bytes!("../../assets/hound3_figure.png")),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
         ];
         let hound_sit_textures = [
-            load_texture(include_bytes!("../../assets/hound1_figure_sit.png")),
-            load_texture(include_bytes!("../../assets/hound2_figure_sit.png")),
-            load_texture(include_bytes!("../../assets/hound3_figure_sit.png")),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
         ];
-        let martian_fox_texture =
-            load_texture(include_bytes!("../../assets/martian_fox_figure.png"));
+        let martian_fox_texture = next_tex(&mut iter);
         let martian_hound_textures = [
-            load_texture(include_bytes!("../../assets/martian_hound1_figure.png")),
-            load_texture(include_bytes!("../../assets/martian_hound2_figure.png")),
-            load_texture(include_bytes!("../../assets/martian_hound3_figure.png")),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
         ];
         let martian_hound_sit_textures = [
-            load_texture(include_bytes!("../../assets/martian_hound1_figure_sit.png")),
-            load_texture(include_bytes!("../../assets/martian_hound2_figure_sit.png")),
-            load_texture(include_bytes!("../../assets/martian_hound3_figure_sit.png")),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
+            next_tex(&mut iter),
         ];
-        let train_texture = load_texture(include_bytes!("../../assets/train_figure.png"));
-        let rover_texture = load_texture(include_bytes!("../../assets/rover_curiosity.png"));
-        let boat_texture = load_texture(include_bytes!("../../assets/paper_boat.png"));
-        let bridge_texture = load_texture(include_bytes!("../../assets/fox_and_dogs_bridge.png"));
-        let no_reverse_dog_texture =
-            load_texture(include_bytes!("../../assets/no_reverse_dog.png"));
-        let fox_rotate_texture = load_texture(include_bytes!("../../assets/fox_rotate.png"));
+        let train_texture = next_tex(&mut iter);
+        let rover_texture = next_tex(&mut iter);
+        let boat_texture = next_tex(&mut iter);
+        let bridge_texture = next_tex(&mut iter);
+        let no_reverse_dog_texture = next_tex(&mut iter);
+        let fox_rotate_texture = next_tex(&mut iter);
 
         Self {
-            board_textures,
-            board_texture,
-            current_variant,
+            board_textures: [NO_TEX; VARIANT_COUNT],
+            board_texture: None,
+            current_variant: None,
             fox_texture,
             hound_textures,
             hound_sit_textures,

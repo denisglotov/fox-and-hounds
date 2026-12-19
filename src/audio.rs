@@ -62,7 +62,17 @@ mod wasm_backend {
 #[cfg(not(target_arch = "wasm32"))]
 mod native_backend {
     use super::SoundTrigger;
-    use macroquad::audio::{load_sound_from_bytes, play_sound_once, stop_sound, Sound};
+    use macroquad::audio::{load_sound, play_sound_once, stop_sound, Sound};
+
+    async fn load_optional_sound(filename: &str) -> Option<Sound> {
+        match load_sound(filename).await {
+            Ok(sound) => Some(sound),
+            Err(err) => {
+                eprintln!("Failed to load sound '{filename}': {err:?}");
+                None
+            }
+        }
+    }
 
     pub struct SoundBackend {
         snd_move: Option<Sound>,
@@ -80,42 +90,16 @@ mod native_backend {
     impl SoundBackend {
         pub async fn new() -> Self {
             Self {
-                snd_move: load_sound_from_bytes(include_bytes!("../assets/move.wav"))
-                    .await
-                    .ok(),
-                snd_select: load_sound_from_bytes(include_bytes!("../assets/select.wav"))
-                    .await
-                    .ok(),
-                snd_invalid: load_sound_from_bytes(include_bytes!("../assets/invalid.wav"))
-                    .await
-                    .ok(),
-                snd_win: load_sound_from_bytes(include_bytes!("../assets/win.wav"))
-                    .await
-                    .ok(),
-                snd_loss: load_sound_from_bytes(include_bytes!("../assets/loss.wav"))
-                    .await
-                    .ok(),
-                snd_click: load_sound_from_bytes(include_bytes!("../assets/click.wav"))
-                    .await
-                    .ok(),
-                snd_train: load_sound_from_bytes(include_bytes!("../assets/train.wav"))
-                    .await
-                    .ok(),
-                snd_rover_forward: load_sound_from_bytes(include_bytes!(
-                    "../assets/rover_forward.wav"
-                ))
-                .await
-                .ok(),
-                snd_rover_reverse: load_sound_from_bytes(include_bytes!(
-                    "../assets/rover_reverse.wav"
-                ))
-                .await
-                .ok(),
-                snd_story: load_sound_from_bytes(include_bytes!(
-                    "../assets/fox_and_hounds_story.ogg"
-                ))
-                .await
-                .ok(),
+                snd_move: load_optional_sound("move.wav").await,
+                snd_select: load_optional_sound("select.wav").await,
+                snd_invalid: load_optional_sound("invalid.wav").await,
+                snd_win: load_optional_sound("win.wav").await,
+                snd_loss: load_optional_sound("loss.wav").await,
+                snd_click: load_optional_sound("click.wav").await,
+                snd_train: load_optional_sound("train.wav").await,
+                snd_rover_forward: load_optional_sound("rover_forward.wav").await,
+                snd_rover_reverse: load_optional_sound("rover_reverse.wav").await,
+                snd_story: load_optional_sound("fox_and_hounds_story.ogg").await,
             }
         }
 
