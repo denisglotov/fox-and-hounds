@@ -2,7 +2,7 @@ use fox_and_hounds::game::ai::find_best_move;
 use fox_and_hounds::game::graph::NodeType;
 use fox_and_hounds::game::level::{
     build_classic_graph, build_fox_and_dogs_graph, build_fox_and_dogs_maze_graph,
-    build_river_crossing_graph, BoardVariant,
+    build_large_hare_game_graph, build_river_crossing_graph, BoardVariant,
 };
 use fox_and_hounds::game::state::{
     Difficulty, Faction, GamePhase, GameResult, GameState, MoveError, PieceMove,
@@ -58,6 +58,38 @@ fn test_graph_structures_and_metrics() {
     let corridor_dist =
         (red_g.node(c1).unwrap().visual_pos - red_g.node(c2).unwrap().visual_pos).length();
     assert!(corridor_dist >= BoardVariant::TheRedHunt.piece_base_size());
+
+    // 6. Large Hare Game (17 nodes, 36 edges from docs/hare1.gif)
+    let hare_g = build_large_hare_game_graph();
+    assert_eq!(hare_g.node_count(), 17);
+    let edge_count: usize = hare_g.adjacency.iter().map(Vec::len).sum::<usize>() / 2;
+    assert_eq!(edge_count, 36);
+    let h_c0 = hare_g.find_id_by_name("C0").unwrap();
+    let h_c2 = hare_g.find_id_by_name("C2").unwrap();
+    let h_c3 = hare_g.find_id_by_name("C3").unwrap();
+    let h_c4 = hare_g.find_id_by_name("C4").unwrap();
+    let h_c6 = hare_g.find_id_by_name("C6").unwrap();
+    assert_eq!(hare_g.node(h_c0).unwrap().node_type, NodeType::TargetCoop);
+    assert_eq!(hare_g.node(h_c3).unwrap().node_type, NodeType::FoxStart);
+    assert_eq!(hare_g.neighbors(h_c0).len(), 3);
+    assert_eq!(hare_g.neighbors(h_c2).len(), 8);
+    assert_eq!(hare_g.neighbors(h_c3).len(), 4);
+    assert_eq!(hare_g.neighbors(h_c4).len(), 8);
+    assert_eq!(hare_g.neighbors(h_c6).len(), 3);
+    assert_eq!(hare_g.shortest_distance(h_c3, h_c0, &[]).unwrap(), 3);
+    assert_eq!(hare_g.shortest_distance(h_c6, h_c0, &[]).unwrap(), 6);
+    for (u, neighbors) in hare_g.adjacency.iter().enumerate() {
+        let u_pos = hare_g.node(u as u8).unwrap().visual_pos;
+        for &v in neighbors {
+            let v_pos = hare_g.node(v).unwrap().visual_pos;
+            assert!(
+                (u_pos - v_pos).length() >= BoardVariant::LargeHareGame.piece_base_size(),
+                "Adjacent nodes {} and {} too close for piece_base_size",
+                hare_g.node(u as u8).unwrap().name,
+                hare_g.node(v).unwrap().name
+            );
+        }
+    }
 }
 
 #[test]
@@ -394,6 +426,58 @@ fn test_the_red_hunt_rules_and_ai() {
     // Fox has valid opening moves & AI finds move
     assert!(!state.fox_legal_moves().is_empty());
     assert!(find_best_move(&state).is_some());
+}
+
+#[test]
+fn test_large_hare_game_rules_and_ai() {
+    let mut state = GameState::new();
+    state.switch_variant(BoardVariant::LargeHareGame);
+    state.start_game(Faction::Fox, Difficulty::Hard);
+
+    let c0 = state.graph.find_id_by_name("C0").unwrap();
+    let l1 = state.graph.find_id_by_name("L1").unwrap();
+    let c1 = state.graph.find_id_by_name("C1").unwrap();
+    let r1 = state.graph.find_id_by_name("R1").unwrap();
+    let l2 = state.graph.find_id_by_name("L2").unwrap();
+    let c2 = state.graph.find_id_by_name("C2").unwrap();
+    let c3 = state.graph.find_id_by_name("C3").unwrap();
+
+    assert_eq!(state.fox_pos, c3);
+    assert_eq!(state.coop_pos, c0);
+    assert_eq!(state.hounds_pos, vec![c0, l1, r1]);
+    assert_eq!(state.current_turn, Faction::Fox);
+    assert!(!state.fox_pending);
+    assert!(!state.variant.config().allow_hound_retreat);
+    assert!(!state.variant.config().allow_hounds_in_coop);
+
+    // Fox starts at C3 with 4 adjacent opening moves (L3, R3, C2, C4)
+    assert_eq!(state.fox_legal_moves().len(), 4);
+    assert!(find_best_move(&state).is_some());
+
+    // Fox steps to C2; Hound 0 moves off C0 -> C1
+    assert!(state.apply_fox_move(c2).is_ok());
+    assert!(state.apply_hound_move(0, c1).is_ok());
+
+    // Once Hound 0 leaves C0, it cannot retreat back to C0 (or any earlier row)
+    state.current_turn = Faction::Hounds;
+    assert!(
+        !state.hound_legal_moves(0).contains(&c0),
+        "Hounds cannot retreat or re-enter coop C0"
+    );
+
+    // A hound on Row 2 cannot retreat back to Row 1
+    state.hounds_pos = vec![l2, c1, r1];
+    assert!(
+        !state.hound_legal_moves(0).contains(&l1),
+        "Hound retreat from Row 2 to Row 1 must be forbidden"
+    );
+
+    // Fox slips behind the hounds into C0 and wins
+    state.fox_pos = l1;
+    state.current_turn = Faction::Fox;
+    assert!(state.apply_fox_move(c0).is_ok());
+    assert_eq!(state.result, GameResult::FoxWon);
+    assert_eq!(state.phase, GamePhase::GameOver);
 }
 
 #[test]

@@ -66,6 +66,7 @@ impl RiverPath {
             BoardVariant::FoxAndDogs => Self::arthur(BoardVariant::FoxAndDogs),
             BoardVariant::FoxAndDogsMaze => Self::fox_and_dogs_maze(),
             BoardVariant::TheRedHunt => Self::the_red_hunt(),
+            BoardVariant::LargeHareGame => Self::large_hare_game(),
         }
     }
 
@@ -225,6 +226,30 @@ impl RiverPath {
             (Vec2::new(1024.0, 642.0), 30.0),
         ];
         Self::from_control_points(BoardVariant::TheRedHunt, &control_points)
+    }
+
+    pub fn large_hare_game() -> Self {
+        // Control points: (x, y, half_width) defining the icy mountain stream between Rows 3 and 4
+        let control_points = [
+            (Vec2::new(0.0, 516.0), 22.0),
+            (Vec2::new(64.0, 522.0), 22.0),
+            (Vec2::new(128.0, 536.0), 20.0),
+            (Vec2::new(192.0, 554.0), 22.0),
+            (Vec2::new(256.0, 574.0), 20.0),
+            (Vec2::new(320.0, 580.0), 20.0),
+            (Vec2::new(388.0, 578.0), 22.0), // Under Bridge 1 (L3-L4)
+            (Vec2::new(444.0, 574.0), 22.0), // Under Bridge 2 (L3-C4)
+            (Vec2::new(512.0, 571.0), 22.0), // Under Bridge 3 (C3-C4)
+            (Vec2::new(579.0, 574.0), 22.0), // Under Bridge 4 (R3-C4)
+            (Vec2::new(636.0, 578.0), 22.0), // Under Bridge 5 (R3-R4)
+            (Vec2::new(704.0, 578.0), 22.0),
+            (Vec2::new(768.0, 568.0), 22.0),
+            (Vec2::new(832.0, 552.0), 22.0),
+            (Vec2::new(896.0, 540.0), 22.0),
+            (Vec2::new(960.0, 534.0), 22.0),
+            (Vec2::new(1024.0, 524.0), 22.0),
+        ];
+        Self::from_control_points(BoardVariant::LargeHareGame, &control_points)
     }
 
     pub fn from_control_points(variant: BoardVariant, control_points: &[(Vec2, f32)]) -> Self {
@@ -484,10 +509,11 @@ fn sample_samples(
 
 pub fn bridge_occlusion_for_variant(variant: BoardVariant, pos: Vec2) -> f32 {
     match variant {
-        BoardVariant::Classic => classic_bridge_occlusion(pos),
+        BoardVariant::Classic => max_bridge_occlusion(&CLASSIC_BRIDGES, pos),
         BoardVariant::RiverCrossing => river_crossing_bridge_occlusion(pos),
         BoardVariant::FoxAndDogs | BoardVariant::FoxAndDogsMaze => arthur_bridge_occlusion(pos),
         BoardVariant::TheRedHunt => the_red_hunt_bridge_occlusion(pos),
+        BoardVariant::LargeHareGame => max_bridge_occlusion(&LARGE_HARE_GAME_BRIDGES, pos),
     }
 }
 
@@ -627,8 +653,52 @@ const CLASSIC_BRIDGES: [BridgeBox; 8] = [
     },
 ];
 
-fn classic_bridge_occlusion(pos: Vec2) -> f32 {
-    CLASSIC_BRIDGES
+/// The 5 snow-dusted timber footbridges spanning the icy mountain stream in the Large Hare Game.
+const LARGE_HARE_GAME_BRIDGES: [BridgeBox; 5] = [
+    // Bridge 1: L3 - L4 (vertical)
+    BridgeBox {
+        center: Vec2::new(388.0, 579.0),
+        dir: Vec2::new(0.0, 1.0),
+        half_len: 46.0,
+        half_width: 21.0,
+        fade: 6.0,
+    },
+    // Bridge 2: L3 - C4 (diagonal)
+    BridgeBox {
+        center: Vec2::new(444.0, 574.0),
+        dir: Vec2::new(0.530, 0.848),
+        half_len: 48.0,
+        half_width: 22.0,
+        fade: 6.0,
+    },
+    // Bridge 3: C3 - C4 (vertical)
+    BridgeBox {
+        center: Vec2::new(512.0, 567.0),
+        dir: Vec2::new(0.0, 1.0),
+        half_len: 46.0,
+        half_width: 21.0,
+        fade: 6.0,
+    },
+    // Bridge 4: R3 - C4 (diagonal)
+    BridgeBox {
+        center: Vec2::new(579.0, 574.0),
+        dir: Vec2::new(-0.530, 0.848),
+        half_len: 48.0,
+        half_width: 22.0,
+        fade: 6.0,
+    },
+    // Bridge 5: R3 - R4 (vertical)
+    BridgeBox {
+        center: Vec2::new(636.0, 579.0),
+        dir: Vec2::new(0.0, 1.0),
+        half_len: 46.0,
+        half_width: 21.0,
+        fade: 6.0,
+    },
+];
+
+fn max_bridge_occlusion(bridges: &[BridgeBox], pos: Vec2) -> f32 {
+    bridges
         .iter()
         .map(|bridge| bridge.occlusion(pos))
         .fold(0.0, f32::max)

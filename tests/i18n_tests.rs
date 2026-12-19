@@ -59,6 +59,14 @@ fn required_strings(loc: &LocaleStrings) -> Vec<(&'static str, &str)> {
             &loc.title_screen.variant_the_red_hunt_sub,
         ),
         (
+            "title_screen.variant_large_hare_game",
+            &loc.title_screen.variant_large_hare_game,
+        ),
+        (
+            "title_screen.variant_large_hare_game_sub",
+            &loc.title_screen.variant_large_hare_game_sub,
+        ),
+        (
             "title_screen.choose_faction",
             &loc.title_screen.choose_faction,
         ),

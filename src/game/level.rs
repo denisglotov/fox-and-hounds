@@ -47,6 +47,12 @@ pub const RED_HUNT_DIMENSIONS: BoardDimensions = BoardDimensions {
     left_width: 0.0,
     right_width: 0.0,
 };
+pub const LARGE_HARE_GAME_DIMENSIONS: BoardDimensions = BoardDimensions {
+    image_width: 1024.0,
+    image_height: 1024.0,
+    left_width: 0.0,
+    right_width: 0.0,
+};
 
 pub const BOARD_IMAGE_WIDTH: f32 = RIVER_CROSSING_DIMENSIONS.image_width;
 pub const BOARD_IMAGE_HEIGHT: f32 = RIVER_CROSSING_DIMENSIONS.image_height;
@@ -64,6 +70,7 @@ pub enum BoardVariant {
     TheRedHunt,
     RiverCrossing,
     FoxAndDogs,
+    LargeHareGame,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -237,6 +244,30 @@ pub const THE_RED_HUNT_CONFIG: VariantConfig = VariantConfig {
     build_graph: build_the_red_hunt_graph,
 };
 
+pub const LARGE_HARE_GAME_CONFIG: VariantConfig = VariantConfig {
+    id: BoardVariant::LargeHareGame,
+    name: "Large Hare Game",
+    description: "17-node winter forest Hare Game board: hounds start at C0, L1, R1 and cannot retreat; fox starts at C3 and races to C0",
+    allow_hound_retreat: false,
+    hounds_start_first: false,
+    allow_hounds_in_coop: false,
+    dimensions: LARGE_HARE_GAME_DIMENSIONS,
+    intro_framing: BoardIntroFraming {
+        playable_center: Vec2::new(512.0, 540.0),
+        playable_size: Vec2::new(420.0, 840.0),
+        max_target_zoom: 1.22,
+    },
+    board_image_filename: "large_hare_game_board.png",
+    carousel_button_bytes: include_bytes!("../../assets/carousel_btn_large_hare_game.png"),
+    fox_start_node: "C3",
+    fox_free_entry: false,
+    hounds_start_nodes: &["C0", "L1", "R1"],
+    target_coop_node: "C0",
+    move_duration: DEFAULT_MOVE_DURATION,
+    piece_base_size: DEFAULT_PIECE_BASE_SIZE,
+    build_graph: build_large_hare_game_graph,
+};
+
 pub const VARIANT_COUNT: usize = BoardVariant::all().len();
 
 impl BoardVariant {
@@ -257,12 +288,14 @@ impl BoardVariant {
             BoardVariant::FoxAndDogs => &FOX_AND_DOGS_CONFIG,
             BoardVariant::FoxAndDogsMaze => &FOX_AND_DOGS_MAZE_CONFIG,
             BoardVariant::TheRedHunt => &THE_RED_HUNT_CONFIG,
+            BoardVariant::LargeHareGame => &LARGE_HARE_GAME_CONFIG,
         }
     }
 
     /// Presentation order of the title-screen carousel: the labyrinth board leads, followed by
-    /// Classic, The Red Hunt, River crossing and the tranquil glade. Has to stay in step with the
-    /// enum declaration, since `index()` (the discriminant) maps a variant back to its card.
+    /// Classic, The Red Hunt, River crossing, the tranquil glade, and the Large Hare Game. Has to
+    /// stay in step with the enum declaration, since `index()` (the discriminant) maps a variant
+    /// back to its card.
     pub const fn all() -> &'static [BoardVariant] {
         &[
             BoardVariant::FoxAndDogsMaze,
@@ -270,6 +303,7 @@ impl BoardVariant {
             BoardVariant::TheRedHunt,
             BoardVariant::RiverCrossing,
             BoardVariant::FoxAndDogs,
+            BoardVariant::LargeHareGame,
         ]
     }
 
@@ -869,6 +903,83 @@ pub fn build_the_red_hunt_graph() -> Graph {
         // Diagonal: South triangle (Rows 8-9 to C9)
         ("L8", "C9"),
         ("R8", "C9"),
+    ];
+
+    build_graph_from_specs(&raw_nodes, &raw_edges)
+}
+
+pub fn build_large_hare_game_graph() -> Graph {
+    let raw_nodes = [
+        // Row 0: North apex (Target Coop + Hound 1 start)
+        ("C0", 0, 1, NodeType::TargetCoop, Vec2::new(511.5, 200.0)),
+        // Row 1: Hounds 2 & 3 flanking start (L1, R1)
+        ("L1", 1, 0, NodeType::Standard, Vec2::new(388.0, 295.5)),
+        ("C1", 1, 1, NodeType::Standard, Vec2::new(511.5, 295.5)),
+        ("R1", 1, 2, NodeType::Standard, Vec2::new(635.5, 295.5)),
+        // Row 2: Upper diamond hub (C2 has degree 8)
+        ("L2", 2, 0, NodeType::Standard, Vec2::new(388.0, 391.5)),
+        ("C2", 2, 1, NodeType::Standard, Vec2::new(511.5, 391.5)),
+        ("R2", 2, 2, NodeType::Standard, Vec2::new(635.5, 392.0)),
+        // Row 3: Central line (Fox starts at C3)
+        ("L3", 3, 0, NodeType::Standard, Vec2::new(388.0, 488.0)),
+        ("C3", 3, 1, NodeType::FoxStart, Vec2::new(511.5, 488.0)),
+        ("R3", 3, 2, NodeType::Standard, Vec2::new(635.5, 488.0)),
+        // Row 4: Lower diamond hub across the icy stream (C4 has degree 8)
+        ("L4", 4, 0, NodeType::Standard, Vec2::new(388.0, 666.0)),
+        ("C4", 4, 1, NodeType::Standard, Vec2::new(511.5, 666.0)),
+        ("R4", 4, 2, NodeType::Standard, Vec2::new(636.0, 666.0)),
+        // Row 5: Southern base row
+        ("L5", 5, 0, NodeType::Standard, Vec2::new(388.0, 755.5)),
+        ("C5", 5, 1, NodeType::Standard, Vec2::new(511.5, 755.5)),
+        ("R5", 5, 2, NodeType::Standard, Vec2::new(636.0, 755.5)),
+        // Row 6: South apex
+        ("C6", 6, 1, NodeType::Standard, Vec2::new(511.5, 851.0)),
+    ];
+
+    let raw_edges = [
+        // Central vertical axis
+        ("C0", "C1"),
+        ("C1", "C2"),
+        ("C2", "C3"),
+        ("C3", "C4"),
+        ("C4", "C5"),
+        ("C5", "C6"),
+        // Lateral vertical axes
+        ("L1", "L2"),
+        ("L2", "L3"),
+        ("L3", "L4"),
+        ("L4", "L5"),
+        ("R1", "R2"),
+        ("R2", "R3"),
+        ("R3", "R4"),
+        ("R4", "R5"),
+        // Horizontal rows 1-5
+        ("L1", "C1"),
+        ("C1", "R1"),
+        ("L2", "C2"),
+        ("C2", "R2"),
+        ("L3", "C3"),
+        ("C3", "R3"),
+        ("L4", "C4"),
+        ("C4", "R4"),
+        ("L5", "C5"),
+        ("C5", "R5"),
+        // Top apex diagonals
+        ("C0", "L1"),
+        ("C0", "R1"),
+        // Upper X centered at C2
+        ("L1", "C2"),
+        ("R1", "C2"),
+        ("C2", "L3"),
+        ("C2", "R3"),
+        // Lower X centered at C4
+        ("L3", "C4"),
+        ("R3", "C4"),
+        ("C4", "L5"),
+        ("C4", "R5"),
+        // Bottom apex diagonals
+        ("L5", "C6"),
+        ("R5", "C6"),
     ];
 
     build_graph_from_specs(&raw_nodes, &raw_edges)

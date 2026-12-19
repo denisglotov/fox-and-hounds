@@ -104,6 +104,13 @@ fn test_all_variant_river_paths_continuity_and_bounds() {
             y_bounds: 550.0..=750.0,
             width_bounds: 25.0..=38.0,
         },
+        VariantPathExpectation {
+            variant: BoardVariant::LargeHareGame,
+            length_range: 900.0..=1300.0,
+            x_bounds: -50.0..=1074.0,
+            y_bounds: 470.0..=640.0,
+            width_bounds: 18.0..=28.0,
+        },
     ];
 
     for exp in expectations {
@@ -177,6 +184,49 @@ fn test_bridge_occlusion_across_variants() {
         (
             BoardVariant::FoxAndDogsMaze,
             Vec2::new(200.0, 400.0),
+            0.0,
+            false,
+        ),
+        // Large Hare Game 5 timber footbridges & open icy stream
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(388.0, 579.0),
+            0.8,
+            true,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(444.0, 574.0),
+            0.8,
+            true,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(512.0, 567.0),
+            0.8,
+            true,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(579.0, 574.0),
+            0.8,
+            true,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(636.0, 579.0),
+            0.8,
+            true,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(256.0, 574.0),
+            0.0,
+            false,
+        ),
+        (
+            BoardVariant::LargeHareGame,
+            Vec2::new(768.0, 568.0),
             0.0,
             false,
         ),

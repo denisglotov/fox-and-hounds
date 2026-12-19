@@ -17,6 +17,8 @@ pub struct TitleScreenStrings {
     pub variant_fox_and_dogs_maze_sub: String,
     pub variant_the_red_hunt: String,
     pub variant_the_red_hunt_sub: String,
+    pub variant_large_hare_game: String,
+    pub variant_large_hare_game_sub: String,
     pub choose_faction: String,
     pub fox_title: String,
     pub fox_subtitle: String,
@@ -45,6 +47,7 @@ impl TitleScreenStrings {
             crate::game::level::BoardVariant::FoxAndDogs => &self.variant_fox_and_dogs,
             crate::game::level::BoardVariant::FoxAndDogsMaze => &self.variant_fox_and_dogs_maze,
             crate::game::level::BoardVariant::TheRedHunt => &self.variant_the_red_hunt,
+            crate::game::level::BoardVariant::LargeHareGame => &self.variant_large_hare_game,
         }
     }
 
@@ -55,6 +58,7 @@ impl TitleScreenStrings {
             crate::game::level::BoardVariant::FoxAndDogs => &self.variant_fox_and_dogs_sub,
             crate::game::level::BoardVariant::FoxAndDogsMaze => &self.variant_fox_and_dogs_maze_sub,
             crate::game::level::BoardVariant::TheRedHunt => &self.variant_the_red_hunt_sub,
+            crate::game::level::BoardVariant::LargeHareGame => &self.variant_large_hare_game_sub,
         }
     }
 }

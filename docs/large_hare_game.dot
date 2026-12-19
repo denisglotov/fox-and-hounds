@@ -1,0 +1,104 @@
+graph FoxAndHoundsLargeHareGame {
+    layout=dot;
+    rankdir=TB;
+    nodesep=0.6;
+    ranksep=0.7;
+
+    node [shape=circle, style=filled, fillcolor="#f5f5f5", color="#757575", fontname="Helvetica", width=0.8, fixedsize=true];
+    edge [color="#424242", penwidth=1.5];
+
+    // Row 0: North apex (Target Coop + Hound 1 start)
+    { rank=same;
+        C0 [label="C0", fillcolor="#ffe082", color="#ff8f00", penwidth=2.5];
+    }
+
+    // Row 1: Hounds 2 & 3 flanking line (L1, R1)
+    { rank=same;
+        L1 [label="L1", fillcolor="#bbdefb", color="#1976d2", penwidth=2.0];
+        C1 [label="C1"];
+        R1 [label="R1", fillcolor="#bbdefb", color="#1976d2", penwidth=2.0];
+        L1 -- C1 -- R1 [style=invis, weight=10];
+    }
+
+    // Row 2: Upper diamond hub (C2 has degree 8)
+    { rank=same;
+        L2 [label="L2"];
+        C2 [label="C2"];
+        R2 [label="R2"];
+        L2 -- C2 -- R2 [style=invis, weight=10];
+    }
+
+    // Row 3: Central row (Fox starts at C3)
+    { rank=same;
+        L3 [label="L3"];
+        C3 [label="C3", fillcolor="#ffcc80", color="#e65100", penwidth=2.5];
+        R3 [label="R3"];
+        L3 -- C3 -- R3 [style=invis, weight=10];
+    }
+
+    // Row 4: Lower diamond hub across the icy stream (C4 has degree 8)
+    { rank=same;
+        L4 [label="L4"];
+        C4 [label="C4"];
+        R4 [label="R4"];
+        L4 -- C4 -- R4 [style=invis, weight=10];
+    }
+
+    // Row 5: Southern base row
+    { rank=same;
+        L5 [label="L5"];
+        C5 [label="C5"];
+        R5 [label="R5"];
+        L5 -- C5 -- R5 [style=invis, weight=10];
+    }
+
+    // Row 6: South apex
+    { rank=same;
+        C6 [label="C6"];
+    }
+
+    // Central vertical axis
+    C0 -- C1 [weight=5];
+    C1 -- C2 [weight=5];
+    C2 -- C3 [weight=5];
+    C3 -- C4 [color="#1565c0", penwidth=2.5, weight=5];
+    C4 -- C5 [weight=5];
+    C5 -- C6 [weight=5];
+
+    // Lateral vertical edges
+    L1 -- L2;
+    L2 -- L3;
+    L3 -- L4 [color="#1565c0", penwidth=2.5];
+    L4 -- L5;
+    R1 -- R2;
+    R2 -- R3;
+    R3 -- R4 [color="#1565c0", penwidth=2.5];
+    R4 -- R5;
+
+    // Horizontal edges (Rows 1-5)
+    L1 -- C1 -- R1;
+    L2 -- C2 -- R2;
+    L3 -- C3 -- R3;
+    L4 -- C4 -- R4;
+    L5 -- C5 -- R5;
+
+    // Top apex diagonals
+    C0 -- L1;
+    C0 -- R1;
+
+    // Upper X diagonals (centered at C2)
+    L1 -- C2;
+    R1 -- C2;
+    C2 -- L3;
+    C2 -- R3;
+
+    // Lower X diagonals (centered at C4; L3-C4 and R3-C4 cross the icy stream)
+    L3 -- C4 [color="#1565c0", penwidth=2.5];
+    R3 -- C4 [color="#1565c0", penwidth=2.5];
+    C4 -- L5;
+    C4 -- R5;
+
+    // Bottom apex diagonals
+    L5 -- C6;
+    R5 -- C6;
+}

@@ -587,6 +587,7 @@ mod tests {
                 BoardVariant::TheRedHunt,
                 BoardVariant::RiverCrossing,
                 BoardVariant::FoxAndDogs,
+                BoardVariant::LargeHareGame,
             ]
         );
         // `index()` is the enum declaration position while the carousel walks `all()`, so the two
@@ -616,14 +617,15 @@ mod tests {
         // Step forward and direct index targeting
         carousel.step(1.0);
         assert_eq!(carousel.current_index(), 1);
-        carousel.set_target_index(4);
-        assert_eq!(carousel.current_index(), 4);
+        let last_idx = VARIANT_COUNT - 1;
+        carousel.set_target_index(last_idx);
+        assert_eq!(carousel.current_index(), last_idx);
 
-        // Circular wrapping: 4 -> 0 and 0 -> 4
+        // Circular wrapping: last -> 0 and 0 -> last
         carousel.step(1.0);
         assert_eq!(carousel.current_index(), 0);
         carousel.step(-1.0);
-        assert_eq!(carousel.current_index(), 4);
+        assert_eq!(carousel.current_index(), last_idx);
 
         // Sync variant
         carousel.sync_variant(BoardVariant::FoxAndDogs);
